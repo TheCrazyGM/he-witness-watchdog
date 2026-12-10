@@ -1,0 +1,8 @@
+[Unit]
+Description=Hive-Engine Witness Auto-Re-Register Watchdog
+After=network-online.target engine.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/he-watchdog/env
+ExecStart=%h/.local/bin/he-watchdog
