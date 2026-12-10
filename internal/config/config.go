@@ -118,7 +118,7 @@ func Load(envFilePath string) (*Config, error) {
 
 	refRaw := get("REF_RPC_URLS", "https://he.c0ff33a.uk,https://api.hive-engine.com/rpc")
 	var refURLs []string
-	for _, part := range strings.Split(refRaw, ",") {
+	for part := range strings.SplitSeq(refRaw, ",") {
 		trimmed := strings.TrimRight(strings.TrimSpace(part), "/")
 		if trimmed != "" {
 			refURLs = append(refURLs, trimmed)
@@ -230,8 +230,8 @@ func parseEnvFile(path string) (map[string]string, error) {
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		if strings.HasPrefix(line, "export ") {
-			line = strings.TrimSpace(strings.TrimPrefix(line, "export "))
+		if after, ok := strings.CutPrefix(line, "export "); ok {
+			line = strings.TrimSpace(after)
 		}
 		idx := strings.IndexByte(line, '=')
 		if idx <= 0 {

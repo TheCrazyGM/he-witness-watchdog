@@ -113,10 +113,7 @@ func (w *Watchdog) Inspect(ctx context.Context) (*Snapshot, error) {
 		}
 		snap.LocalBlock = localStatus.LastBlockNumber
 		snap.NodeVersion = localStatus.SSCNodeVersion
-		snap.LagBlocks = refStatus.LastBlockNumber - localStatus.LastBlockNumber
-		if snap.LagBlocks < 0 {
-			snap.LagBlocks = 0
-		}
+		snap.LagBlocks = max(refStatus.LastBlockNumber-localStatus.LastBlockNumber, 0)
 
 		refBlock, err := w.RPC.GetBlockInfo(ctx, refURL, localStatus.LastBlockNumber)
 		if err == nil && refBlock.Hash == localStatus.LastHash {

@@ -132,19 +132,19 @@ journalctl --user -u he-watchdog -n 30 --no-pager
 
 All settings can be set in `~/.config/he-watchdog/env` or overridden via environment variables:
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `DISCORD_WEBHOOK_URL` | *(empty)* | Discord channel webhook URL for event embeds (re-registered, fork detected, circuit breaker). |
-| `ENGINE_DIR` | `~/github/hivesmartcontracts` | Path containing your node's `.env` (`ACCOUNT`, `ACTIVE_SIGNING_KEY`, `NODE_DOMAIN`/`NODE_IP`) and `config.json`. |
-| `ENGINE_SERVICE` | `engine.service` | `systemd --user` unit name checked via `systemctl --user is-active`. |
-| `LOCAL_RPC_URL` | `http://127.0.0.1:5000` | Local Hive-Engine JSON-RPC base URL. |
-| `REF_RPC_URLS` | `https://he.c0ff33a.uk,https://api.hive-engine.com/rpc` | Comma-separated reference Hive-Engine RPC URLs tried in order. |
-| `MAX_LAG_BLOCKS` | `2` | Maximum sidechain block lag vs. reference node to consider the node caught up. |
-| `REQUIRED_HEALTHY_TICKS` | `2` | Consecutive healthy timer ticks required before re-registering. |
-| `COOLDOWN_MINUTES` | `30` | Minimum minutes between automatic re-registrations. |
-| `MAX_DAILY_REGISTRATIONS` | `3` | Maximum automatic re-registrations in a rolling 24-hour window. |
-| `PAUSE_FILE` | `~/.config/he-watchdog/pause` | If this file exists, the watchdog skips all checks and exits cleanly. |
-| `STATE_FILE` | `~/.local/state/he-watchdog/state.json` | Persistent JSON state file for streak, cooldown, daily cap, and alert deduplication. |
+| Variable                  | Default                                                 | Description                                                                                                      |
+| ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `DISCORD_WEBHOOK_URL`     | _(empty)_                                               | Discord channel webhook URL for event embeds (re-registered, fork detected, circuit breaker).                    |
+| `ENGINE_DIR`              | `~/github/hivesmartcontracts`                           | Path containing your node's `.env` (`ACCOUNT`, `ACTIVE_SIGNING_KEY`, `NODE_DOMAIN`/`NODE_IP`) and `config.json`. |
+| `ENGINE_SERVICE`          | `engine.service`                                        | `systemd --user` unit name checked via `systemctl --user is-active`.                                             |
+| `LOCAL_RPC_URL`           | `http://127.0.0.1:5000`                                 | Local Hive-Engine JSON-RPC base URL.                                                                             |
+| `REF_RPC_URLS`            | `https://he.c0ff33a.uk,https://api.hive-engine.com/rpc` | Comma-separated reference Hive-Engine RPC URLs tried in order.                                                   |
+| `MAX_LAG_BLOCKS`          | `2`                                                     | Maximum sidechain block lag vs. reference node to consider the node caught up.                                   |
+| `REQUIRED_HEALTHY_TICKS`  | `2`                                                     | Consecutive healthy timer ticks required before re-registering.                                                  |
+| `COOLDOWN_MINUTES`        | `30`                                                    | Minimum minutes between automatic re-registrations.                                                              |
+| `MAX_DAILY_REGISTRATIONS` | `3`                                                     | Maximum automatic re-registrations in a rolling 24-hour window.                                                  |
+| `PAUSE_FILE`              | `~/.config/he-watchdog/pause`                           | If this file exists, the watchdog skips all checks and exits cleanly.                                            |
+| `STATE_FILE`              | `~/.local/state/he-watchdog/state.json`                 | Persistent JSON state file for streak, cooldown, daily cap, and alert deduplication.                             |
 
 ---
 
