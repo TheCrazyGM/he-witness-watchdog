@@ -2,7 +2,7 @@
 
 A lightweight, standalone Go watchdog for Hive-Engine witness nodes that detects when your witness has been auto-disabled on-chain, verifies that your local node is caught up and hash-consistent against reference RPCs, and safely broadcasts `witnesses.register` (`enabled: true`) using [`github.com/srbde/hive-anther`](https://github.com/srbde/hive-anther).
 
-Designed to run as a one-shot `systemd --user` timer with **zero Node.js, `nvm`, `pm2`, or log-scraping dependencies**.
+Works with **systemd** (user or system), **PM2**, **Docker**, or **RPC-only** setups—either as a one-shot timer/cron command or a built-in `--daemon` loop with **zero Node.js, `nvm`, or log-scraping dependencies**.
 
 ---
 
@@ -110,7 +110,9 @@ he-watchdog --dry-run
 he-watchdog --test-webhook
 ```
 
-### 4. Install & Enable the `systemd --user` Timer
+### 4. Run It: `systemd` Timer **or** PM2 Daemon
+
+#### Option A — `systemd --user` Timer
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -126,6 +128,18 @@ systemctl --user status he-watchdog.timer
 journalctl --user -u he-watchdog -n 30 --no-pager
 ```
 
+#### Option B — PM2 Quick Start (Most Witness Operators)
+
+Set `PROCESS_MANAGER=none` (recommended — relies directly on local RPC `getStatus` + lag + hash match with zero `pm2`/`nvm` PATH friction) or `PROCESS_MANAGER=pm2` with `PM2_APP_NAME=enginenode` in `~/.config/he-watchdog/env`, then launch the built-in `--daemon` loop inside PM2:
+
+```bash
+pm2 start ~/.local/bin/he-watchdog --name he-watchdog -- --daemon --interval 2m
+pm2 save
+pm2 logs he-watchdog
+```
+
+*(You can also run one-shot via `crontab`: `*/2 * * * * ~/.local/bin/he-watchdog >> ~/.local/share/he-watchdog/cron.log 2>&1`.)*
+
 ---
 
 ## Configuration Reference
@@ -134,9 +148,14 @@ All settings can be set in `~/.config/he-watchdog/env` or overridden via environ
 
 | Variable                  | Default                                                 | Description                                                                                                      |
 | ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `DISCORD_WEBHOOK_URL`     | _(empty)_                                               | Discord channel webhook URL for event embeds (re-registered, fork detected, circuit breaker).                    |
+| `DISCORD_WEBHOOK_URL`     | _(empty)_                                               | Discord channel webhook URL for event embeds (disabled detected, re-registered, fork detected, circuit breaker). |
 | `ENGINE_DIR`              | `~/github/hivesmartcontracts`                           | Path containing your node's `.env` (`ACCOUNT`, `ACTIVE_SIGNING_KEY`, `NODE_DOMAIN`/`NODE_IP`) and `config.json`. |
-| `ENGINE_SERVICE`          | `engine.service`                                        | `systemd --user` unit name checked via `systemctl --user is-active`.                                             |
+| `PROCESS_MANAGER`         | `systemd`                                               | How to check if the local node is running: `systemd`, `pm2`, `docker`, or `none`/`rpc` (RPC-only check).         |
+| `SYSTEMD_SCOPE`           | `user`                                                  | When `PROCESS_MANAGER=systemd`: `user` (`systemctl --user`) or `system` (`systemctl`).                           |
+| `ENGINE_SERVICE`          | `engine.service`                                        | Service/app/container name checked by `PROCESS_MANAGER` (defaults to `enginenode` for `pm2`).                    |
+| `PM2_APP_NAME`            | `enginenode`                                            | Alias for `ENGINE_SERVICE` when `PROCESS_MANAGER=pm2`.                                                           |
+| `PM2_BIN`                 | _(auto)_                                                | Optional explicit path to `pm2` when `PROCESS_MANAGER=pm2` (auto-searches `$PATH` and `~/.nvm`).                 |
+| `DOCKER_CONTAINER`        | `hivesmartcontracts`                                    | Alias for `ENGINE_SERVICE` when `PROCESS_MANAGER=docker`.                                                        |
 | `LOCAL_RPC_URL`           | `http://127.0.0.1:5000`                                 | Local Hive-Engine JSON-RPC base URL.                                                                             |
 | `REF_RPC_URLS`            | `https://he.c0ff33a.uk,https://api.hive-engine.com/rpc` | Comma-separated reference Hive-Engine RPC URLs tried in order.                                                   |
 | `MAX_LAG_BLOCKS`          | `2`                                                     | Maximum sidechain block lag vs. reference node to consider the node caught up.                                   |

@@ -17,6 +17,9 @@ type Config struct {
 	// Watchdog settings (from ~/.config/he-watchdog/env or process env)
 	DiscordWebhookURL     string
 	EngineDir             string
+	ProcessManager        string
+	SystemdScope          string
+	PM2Bin                string
 	EngineService         string
 	LocalRPCURL           string
 	RefRPCURLs            []string
@@ -128,10 +131,31 @@ func Load(envFilePath string) (*Config, error) {
 		return nil, errors.New("REF_RPC_URLS must contain at least one URL")
 	}
 
+	processManager := strings.ToLower(get("PROCESS_MANAGER", "systemd"))
+	systemdScope := strings.ToLower(get("SYSTEMD_SCOPE", "user"))
+	defaultService := "engine.service"
+	switch processManager {
+	case "pm2":
+		defaultService = get("PM2_APP_NAME", "enginenode")
+	case "docker":
+		defaultService = get("DOCKER_CONTAINER", "hivesmartcontracts")
+	case "none", "rpc":
+		defaultService = "rpc"
+	}
+	engineService := get("ENGINE_SERVICE", defaultService)
+	if processManager == "pm2" && get("PM2_APP_NAME", "") != "" {
+		engineService = get("PM2_APP_NAME", defaultService)
+	} else if processManager == "docker" && get("DOCKER_CONTAINER", "") != "" {
+		engineService = get("DOCKER_CONTAINER", defaultService)
+	}
+
 	cfg := &Config{
 		DiscordWebhookURL:     get("DISCORD_WEBHOOK_URL", ""),
 		EngineDir:             get("ENGINE_DIR", filepath.Join(home, "github", "hivesmartcontracts")),
-		EngineService:         get("ENGINE_SERVICE", "engine.service"),
+		ProcessManager:        processManager,
+		SystemdScope:          systemdScope,
+		PM2Bin:                get("PM2_BIN", ""),
+		EngineService:         engineService,
 		LocalRPCURL:           strings.TrimRight(get("LOCAL_RPC_URL", "http://127.0.0.1:5000"), "/"),
 		RefRPCURLs:            refURLs,
 		MaxLagBlocks:          int64(maxLag),
