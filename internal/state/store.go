@@ -15,6 +15,7 @@ type State struct {
 	RegistrationTimes       []time.Time `json:"registration_times"`
 	LastForkAlertHash       string      `json:"last_fork_alert_hash,omitempty"`
 	CircuitBreakerAlerted   bool        `json:"circuit_breaker_alerted,omitempty"`
+	DisabledAlerted         bool        `json:"disabled_alerted,omitempty"`
 }
 
 // Store loads and saves State atomically to disk.

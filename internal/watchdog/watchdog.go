@@ -167,10 +167,11 @@ func (w *Watchdog) Run(ctx context.Context, dryRun bool) error {
 	}
 
 	if wit.Enabled {
-		if st.ConsecutiveHealthyTicks != 0 || st.LastForkAlertHash != "" || st.CircuitBreakerAlerted {
+		if st.ConsecutiveHealthyTicks != 0 || st.LastForkAlertHash != "" || st.CircuitBreakerAlerted || st.DisabledAlerted {
 			st.ConsecutiveHealthyTicks = 0
 			st.LastForkAlertHash = ""
 			st.CircuitBreakerAlerted = false
+			st.DisabledAlerted = false
 			if err := saveIfLive(); err != nil {
 				return err
 			}
@@ -191,6 +192,25 @@ func (w *Watchdog) Run(ctx context.Context, dryRun bool) error {
 	}
 
 	lag := refStatus.LastBlockNumber - localStatus.LastBlockNumber
+	if !dryRun && !st.DisabledAlerted {
+		st.DisabledAlerted = true
+		_ = w.Store.Save(st)
+		if err := w.Notifier.Send(
+			ctx,
+			fmt.Sprintf("Witness Disabled Detected: %s", w.Cfg.Account),
+			"Witness is disabled on-chain. Watchdog will automatically re-register once caught up and hash-verified.",
+			notify.ColorRed,
+			[]notify.EmbedField{
+				{Name: "Account", Value: w.Cfg.Account, Inline: true},
+				{Name: "Block Height", Value: fmt.Sprintf("%d (lag %d)", localStatus.LastBlockNumber, max(0, lag)), Inline: true},
+				{Name: "Missed In A Row", Value: fmt.Sprintf("%d", wit.MissedRoundsInARow), Inline: true},
+				{Name: "Reference", Value: refURL, Inline: false},
+			},
+		); err != nil {
+			w.Logger.Warn("failed to send Discord disabled alert", "error", err)
+		}
+	}
+
 	if lag > w.Cfg.MaxLagBlocks {
 		w.Logger.Info("witness disabled and still catching up",
 			"account", w.Cfg.Account,

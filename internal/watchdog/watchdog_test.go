@@ -55,10 +55,12 @@ func (f *fakeBroadcaster) Register(_ context.Context) (string, error) {
 
 type fakeNotifier struct {
 	titles []string
+	colors []int
 }
 
-func (f *fakeNotifier) Send(_ context.Context, title, _ string, _ int, _ []notify.EmbedField) error {
+func (f *fakeNotifier) Send(_ context.Context, title, _ string, color int, _ []notify.EmbedField) error {
 	f.titles = append(f.titles, title)
+	f.colors = append(f.colors, color)
 	return nil
 }
 
@@ -133,31 +135,70 @@ func TestWatchdogSkipsWhenEnabled(t *testing.T) {
 func TestWatchdogHysteresisThenRegisters(t *testing.T) {
 	w, _, _, b, n, s := newTestWatchdog(t)
 
-	// Tick 1: builds streak to 1, does not broadcast yet.
+	// Tick 1: builds streak to 1, sends one-shot red disabled alert, does not broadcast yet.
 	if err := w.Run(context.Background(), false); err != nil {
 		t.Fatalf("tick 1 err: %v", err)
 	}
-	if b.calls != 0 || s.st.ConsecutiveHealthyTicks != 1 {
-		t.Fatalf("after tick 1: calls=%d streak=%d", b.calls, s.st.ConsecutiveHealthyTicks)
+	if b.calls != 0 || s.st.ConsecutiveHealthyTicks != 1 || !s.st.DisabledAlerted {
+		t.Fatalf("after tick 1: calls=%d streak=%d disabledAlerted=%v", b.calls, s.st.ConsecutiveHealthyTicks, s.st.DisabledAlerted)
+	}
+	if len(n.titles) != 1 || !strings.Contains(n.titles[0], "Disabled") || n.colors[0] != notify.ColorRed {
+		t.Fatalf("after tick 1 unexpected alerts: titles=%v colors=%v", n.titles, n.colors)
 	}
 
-	// Tick 2: streak hits 2 -> broadcasts and notifies.
+	// Tick 2: streak hits 2 -> broadcasts and sends green re-registered alert.
 	if err := w.Run(context.Background(), false); err != nil {
 		t.Fatalf("tick 2 err: %v", err)
 	}
 	if b.calls != 1 {
 		t.Fatalf("after tick 2: calls=%d, want 1", b.calls)
 	}
-	if len(n.titles) != 1 || !strings.Contains(n.titles[0], "Re-Registered") {
-		t.Fatalf("unexpected alerts: %v", n.titles)
+	if len(n.titles) != 2 || !strings.Contains(n.titles[1], "Re-Registered") || n.colors[1] != notify.ColorGreen {
+		t.Fatalf("unexpected alerts: titles=%v colors=%v", n.titles, n.colors)
 	}
 	if s.st.ConsecutiveHealthyTicks != 0 || len(s.st.RegistrationTimes) != 1 {
 		t.Fatalf("state after register: %+v", s.st)
 	}
 }
 
+func TestWatchdogAlertsOnceWhenDisabledAndResetsWhenEnabled(t *testing.T) {
+	w, _, r, b, n, s := newTestWatchdog(t)
+	r.localStatus.LastBlockNumber = 900 // lagging by 100 blocks
+
+	// Tick 1: disabled & lagging -> sends red alert once.
+	if err := w.Run(context.Background(), false); err != nil {
+		t.Fatalf("tick 1 err: %v", err)
+	}
+	// Tick 2: still disabled & lagging -> must NOT spam another alert.
+	if err := w.Run(context.Background(), false); err != nil {
+		t.Fatalf("tick 2 err: %v", err)
+	}
+	if b.calls != 0 || len(n.titles) != 1 || !strings.Contains(n.titles[0], "Disabled") || n.colors[0] != notify.ColorRed {
+		t.Fatalf("expected 1 red disabled alert, got calls=%d titles=%v colors=%v", b.calls, n.titles, n.colors)
+	}
+
+	// Witness becomes enabled -> clears DisabledAlerted.
+	r.witness.Enabled = true
+	if err := w.Run(context.Background(), false); err != nil {
+		t.Fatalf("enabled tick err: %v", err)
+	}
+	if s.st.DisabledAlerted {
+		t.Fatal("expected DisabledAlerted to reset when witness is enabled")
+	}
+
+	// Witness drops again -> fires a fresh red alert.
+	r.witness.Enabled = false
+	if err := w.Run(context.Background(), false); err != nil {
+		t.Fatalf("second outage tick err: %v", err)
+	}
+	if len(n.titles) != 2 || !strings.Contains(n.titles[1], "Disabled") {
+		t.Fatalf("expected second disabled alert after recovery, got %v", n.titles)
+	}
+}
+
 func TestWatchdogRefusesForkAndDeduplicatesAlert(t *testing.T) {
-	w, _, r, b, n, _ := newTestWatchdog(t)
+	w, _, r, b, n, s := newTestWatchdog(t)
+	s.st = &state.State{DisabledAlerted: true}
 	r.localStatus.LastHash = "bad-fork-hash"
 
 	if err := w.Run(context.Background(), false); err == nil {
@@ -179,6 +220,7 @@ func TestWatchdogRespectsCooldownAndDailyCap(t *testing.T) {
 	now := w.Now()
 	s.st = &state.State{
 		ConsecutiveHealthyTicks: 1,
+		DisabledAlerted:         true,
 		RegistrationTimes:       []time.Time{now.Add(-10 * time.Minute)},
 	}
 
@@ -193,6 +235,7 @@ func TestWatchdogRespectsCooldownAndDailyCap(t *testing.T) {
 	// Blocked by 24h cap (3 registrations > 30m ago).
 	s.st = &state.State{
 		ConsecutiveHealthyTicks: 1,
+		DisabledAlerted:         true,
 		RegistrationTimes: []time.Time{
 			now.Add(-5 * time.Hour),
 			now.Add(-3 * time.Hour),
