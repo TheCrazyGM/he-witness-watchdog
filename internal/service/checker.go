@@ -67,8 +67,7 @@ func (s *systemdChecker) IsActive(ctx context.Context, service string) (bool, er
 	if err == nil {
 		return true, nil
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
+	if _, ok := errors.AsType[*exec.ExitError](err); ok {
 		return false, nil
 	}
 	return false, err
@@ -169,8 +168,7 @@ func (d *dockerChecker) IsActive(ctx context.Context, container string) (bool, e
 	cmd := exec.CommandContext(ctx, "docker", "inspect", "-f", "{{.State.Running}}", container)
 	out, err := cmd.Output()
 	if err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		if _, ok := errors.AsType[*exec.ExitError](err); ok {
 			return false, nil
 		}
 		return false, fmt.Errorf("docker inspect %s: %w", container, err)
